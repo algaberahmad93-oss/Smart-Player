@@ -58,7 +58,7 @@ jobs:
           a = app.read_text()
           for line in ["import org.acra.ACRA.init\n", "import org.acra.ACRA.isACRASenderServiceProcess\n", "import org.acra.config.CoreConfigurationBuilder\n"]:
               a = a.replace(line, "")
-          a = a.replace("        initACRA()\\n", "")
+          a = a.replace("        initACRA()\n", "")
           start = a.find("    /**")
           end = a.find("    private fun initNotificationChannels()", start)
           if start < 0 or end < 0:
