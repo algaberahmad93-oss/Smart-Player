@@ -46,8 +46,8 @@ jobs:
           s = s.replace('resValue("string", "app_name", "NewPipe")', 'resValue("string", "app_name", "FloatTube")', 1)
           s = s.replace("version = release(NEWPIPE_VERSION_SDK_TARGET)", "version = release(28)", 1)
           s = s.replace("        release {\n", '        release {\n            signingConfig = signingConfigs.getByName("debug")\n', 1)
-          # Do not restrict the APK to ARMv7. Package available native libraries
-          # for every ABI supplied by the app's dependencies (universal APK).
+          s = s.replace('        versionCode = System.getProperty("versionCodeOverride")?.toInt() ?: NEWPIPE_VERSION_CODE',
+                        '        ndk { abiFilters += "armeabi-v7a" }\n        versionCode = System.getProperty("versionCodeOverride")?.toInt() ?: NEWPIPE_VERSION_CODE', 1)
           gradle.write_text(s)
 
           popup = Path("newpipe/app/src/main/java/org/schabi/newpipe/player/ui/PopupPlayerUi.java")
@@ -81,7 +81,7 @@ jobs:
           """)
           PY
 
-      - name: Build universal FloatTube release APK (all available ABIs)
+      - name: Build Android 9 ARMv7 FloatTube release APK
         working-directory: newpipe
         run: |
           chmod +x ./gradlew
