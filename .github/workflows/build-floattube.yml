@@ -45,21 +45,9 @@ jobs:
           s = s.replace("applicationId = NEWPIPE_APPLICATION_ID_OLD", 'applicationId = "com.floattube.carplayer"', 1)
           s = s.replace('resValue("string", "app_name", "NewPipe")', 'resValue("string", "app_name", "FloatTube")', 1)
           s = s.replace("version = release(NEWPIPE_VERSION_SDK_TARGET)", "version = release(28)", 1)
-          s = s.replace("        release {\\n", '        release {\\n            signingConfig = signingConfigs.getByName("debug")\\n', 1)
+          s = s.replace("        release {\n", '        release {\n            signingConfig = signingConfigs.getByName("debug")\n', 1)
           s = s.replace('        versionCode = System.getProperty("versionCodeOverride")?.toInt() ?: NEWPIPE_VERSION_CODE',
                         '        ndk { abiFilters += "armeabi-v7a" }\n        versionCode = System.getProperty("versionCodeOverride")?.toInt() ?: NEWPIPE_VERSION_CODE', 1)
-          signing = '''    signingConfigs {
-              create("floattube") {
-                  storeFile = file("floattube-release.jks")
-                  storePassword = System.getenv("FLOATTUBE_STORE_PASSWORD")
-                  keyAlias = System.getenv("FLOATTUBE_KEY_ALIAS")
-                  keyPassword = System.getenv("FLOATTUBE_KEY_PASSWORD")
-              }
-          }
-
-          '''
-          s = s.replace("    buildTypes {", signing + "    buildTypes {", 1)
-          s = s.replace("        release {\n", '        release {\n            signingConfig = signingConfigs.getByName("floattube")\n', 1)
           gradle.write_text(s)
 
           popup = Path("newpipe/app/src/main/java/org/schabi/newpipe/player/ui/PopupPlayerUi.java")
