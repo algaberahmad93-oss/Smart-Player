@@ -69,4 +69,4 @@ jobs:
           name: NEXORA-APK
           path: build-source/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 90
