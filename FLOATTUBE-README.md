@@ -13,3 +13,6 @@ The build uses upstream NewPipe's Android minimum SDK (21). The APK's ABI conten
 
 ## License
 This derivative is based on NewPipe, licensed under GPL-3.0-or-later. Corresponding source and license notices must be preserved when distributing modified binaries.
+
+
+Build workflow added; initial build will run on the next branch update.
