@@ -1,4 +1,4 @@
-name: Build FloatTube Android APK
+name: Build and publish FloatTube
 
 on:
   workflow_dispatch:
@@ -7,16 +7,16 @@ on:
       - floattube-new
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout FloatTube build scripts
+      - name: Checkout build scripts
         uses: actions/checkout@v4
 
-      - name: Checkout full NewPipe application source
+      - name: Checkout NewPipe source
         uses: actions/checkout@v4
         with:
           repository: TeamNewPipe/NewPipe
@@ -29,53 +29,95 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Install Android SDK packages
+      - name: Install Android SDK
         shell: bash
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
 
-      - name: Brand as FloatTube
+      - name: Configure lightweight FloatTube build
         shell: bash
         run: |
           python3 - <<'PY'
           from pathlib import Path
           gradle = Path("newpipe/app/build.gradle.kts")
           s = gradle.read_text()
-          s = s.replace('applicationId = "org.schabi.newpipe"', 'applicationId = "com.floattube.carplayer"')
+          s = s.replace("applicationId = NEWPIPE_APPLICATION_ID_OLD", 'applicationId = "com.floattube.carplayer"', 1)
           s = s.replace('resValue("string", "app_name", "NewPipe")', 'resValue("string", "app_name", "FloatTube")', 1)
+          s = s.replace('        versionCode = System.getProperty("versionCodeOverride")?.toInt() ?: NEWPIPE_VERSION_CODE',
+                        '        ndk { abiFilters += "armeabi-v7a" }\n        versionCode = System.getProperty("versionCodeOverride")?.toInt() ?: NEWPIPE_VERSION_CODE', 1)
+          signing = '''    signingConfigs {
+              create("floattube") {
+                  storeFile = file("floattube-release.jks")
+                  storePassword = System.getenv("FLOATTUBE_STORE_PASSWORD")
+                  keyAlias = System.getenv("FLOATTUBE_KEY_ALIAS")
+                  keyPassword = System.getenv("FLOATTUBE_KEY_PASSWORD")
+              }
+          }
+
+          '''
+          s = s.replace("    buildTypes {", signing + "    buildTypes {", 1)
+          s = s.replace("        release {\n", '        release {\n            signingConfig = signingConfigs.getByName("floattube")\n', 1)
           gradle.write_text(s)
 
           manifest = Path("newpipe/app/src/main/AndroidManifest.xml")
-          s = manifest.read_text()
-          s = s.replace('@mipmap/ic_launcher', '@drawable/ic_floattube')
-          manifest.write_text(s)
-
+          m = manifest.read_text().replace('@mipmap/ic_launcher', '@drawable/ic_floattube')
+          manifest.write_text(m)
           icon = Path("newpipe/app/src/main/res/drawable/ic_floattube.xml")
           icon.write_text("""<?xml version="1.0" encoding="utf-8"?>
           <vector xmlns:android="http://schemas.android.com/apk/res/android"
               android:width="108dp" android:height="108dp"
               android:viewportWidth="108" android:viewportHeight="108">
-              <path android:fillColor="#101018"
-                  android:pathData="M0,0h108v108h-108z" />
-              <path android:fillColor="#A855F7"
-                  android:pathData="M25,14 Q25,8 32,12 L91,49 Q99,54 91,59 L32,96 Q25,100 25,92 Z" />
-              <path android:fillColor="#F43F5E"
-                  android:pathData="M34,29 L34,79 L74,54 Z" />
+              <path android:fillColor="#101018" android:pathData="M0,0h108v108h-108z" />
+              <path android:fillColor="#A855F7" android:pathData="M25,14 Q25,8 32,12 L91,49 Q99,54 91,59 L32,96 Q25,100 25,92 Z" />
+              <path android:fillColor="#F43F5E" android:pathData="M34,29 L34,79 L74,54 Z" />
           </vector>
           """)
           PY
 
-      - name: Build signed debug APK
+      - name: Check signing secrets
+        shell: bash
+        run: |
+          test -n "${{ secrets.FLOATTUBE_KEYSTORE_BASE64 }}" || (echo "Missing FLOATTUBE_KEYSTORE_BASE64 secret" && exit 1)
+          test -n "${{ secrets.FLOATTUBE_STORE_PASSWORD }}" || (echo "Missing FLOATTUBE_STORE_PASSWORD secret" && exit 1)
+          test -n "${{ secrets.FLOATTUBE_KEY_ALIAS }}" || (echo "Missing FLOATTUBE_KEY_ALIAS secret" && exit 1)
+          test -n "${{ secrets.FLOATTUBE_KEY_PASSWORD }}" || (echo "Missing FLOATTUBE_KEY_PASSWORD secret" && exit 1)
+          echo "${{ secrets.FLOATTUBE_KEYSTORE_BASE64 }}" | base64 --decode > newpipe/app/floattube-release.jks
+
+      - name: Build optimized ARMv7 release APK
         working-directory: newpipe
+        env:
+          FLOATTUBE_STORE_PASSWORD: ${{ secrets.FLOATTUBE_STORE_PASSWORD }}
+          FLOATTUBE_KEY_ALIAS: ${{ secrets.FLOATTUBE_KEY_ALIAS }}
+          FLOATTUBE_KEY_PASSWORD: ${{ secrets.FLOATTUBE_KEY_PASSWORD }}
         run: |
           chmod +x ./gradlew
-          ./gradlew --no-daemon :app:assembleDebug
+          VERSION_CODE=$((10000 + GITHUB_RUN_NUMBER))
+          ./gradlew --no-daemon -DversionCodeOverride=$VERSION_CODE :app:assembleRelease
 
-      - name: Upload FloatTube APK
-        uses: actions/upload-artifact@v4
+      - name: Publish latest APK
+        uses: softprops/action-gh-release@v2
         with:
-          name: FloatTube-Android10-ARMv7-Signed
-          path: newpipe/app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-          retention-days: 14
+          tag_name: floattube-build-${{ github.run_number }}
+          name: FloatTube build ${{ github.run_number }}
+          make_latest: true
+          files: newpipe/app/build/outputs/apk/release/*.apk
+
+  website:
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - name: Checkout website
+        uses: actions/checkout@v4
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - name: Upload website
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - name: Publish website
+        uses: actions/deploy-pages@v4
