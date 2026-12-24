@@ -187,9 +187,10 @@ public class MainActivity extends Activity {
                         break;
                     }
                 }
-                if (selected == null && !streams.isEmpty()) selected = streams.get(0);
-                if (selected == null) throw new IllegalStateException("No playable video stream");
-                String streamUrl = selected.getContent();
+                String streamUrl = selected == null ? extractor.getDashMpdUrl() : selected.getContent();
+                if (streamUrl == null || streamUrl.isEmpty()) {
+                    throw new IllegalStateException("No compatible video stream");
+                }
                 runOnUiThread(() -> startPlayer(streamUrl));
             } catch (Exception error) {
                 runOnUiThread(() -> status.setText("تعذر تشغيل الفيديو: " +
