@@ -51,15 +51,15 @@ jobs:
           s = s.replace('        versionCode = System.getProperty("versionCodeOverride")?.toInt() ?: NEWPIPE_VERSION_CODE',
                         '        ndk { abiFilters += "armeabi-v7a" }\n        versionCode = System.getProperty("versionCodeOverride")?.toInt() ?: NEWPIPE_VERSION_CODE', 1)
           # FloatTube Lite: remove ACRA crash-reporting library and its sender classes.
-          s = s.replace("    implementation(libs.acra.core)\\n", "")
+          s = s.replace("    implementation(libs.acra.core)\n", "")
           gradle.write_text(s)
 
           app = Path("newpipe/app/src/main/java/org/schabi/newpipe/App.kt")
           a = app.read_text()
-          for line in ["import org.acra.ACRA.init\\n", "import org.acra.ACRA.isACRASenderServiceProcess\\n", "import org.acra.config.CoreConfigurationBuilder\\n"]:
+          for line in ["import org.acra.ACRA.init\n", "import org.acra.ACRA.isACRASenderServiceProcess\n", "import org.acra.config.CoreConfigurationBuilder\n"]:
               a = a.replace(line, "")
-          a = re.sub(r"\\n    override fun attachBaseContext\\(base: Context\\?\\) \\{\\n        super\\.attachBaseContext\\(base\\)\\n        initACRA\\(\\)\\n    \\}\\n", "\\n", a, count=1)
-          a = re.sub(r"\\n    /\\*\\*\\n     \\* Called in \\[\\.attachBaseContext\\].*?\\n    private fun initNotificationChannels\\(\\)", "\\n    private fun initNotificationChannels()", a, count=1, flags=re.S)
+          a = re.sub(r"\n    override fun attachBaseContext\\(base: Context\\?\\) \\{\n        super\\.attachBaseContext\\(base\\)\n        initACRA\\(\\)\n    \\}\n", "\n", a, count=1)
+          a = re.sub(r"\n    /\\*\\*\n     \\* Called in \\[\\.attachBaseContext\\].*?\n    private fun initNotificationChannels\\(\\)", "\n    private fun initNotificationChannels()", a, count=1, flags=re.S)
           a = a.replace(".crossfade(true)", ".crossfade(false)")
           if "org.acra" in a or "initACRA" in a:
               raise SystemExit("ACRA removal was incomplete")
@@ -86,7 +86,7 @@ jobs:
           # Reduce ExoPlayer's retained media buffer for low-memory car head units.
           load = Path("newpipe/app/src/main/java/org/schabi/newpipe/player/helper/LoadController.java")
           l = load.read_text()
-          l = l.replace("import com.google.android.exoplayer2.DefaultLoadControl;", "import com.google.android.exoplayer2.C;\\nimport com.google.android.exoplayer2.DefaultLoadControl;\\nimport com.google.android.exoplayer2.upstream.DefaultAllocator;")
+          l = l.replace("import com.google.android.exoplayer2.DefaultLoadControl;", "import com.google.android.exoplayer2.C;\nimport com.google.android.exoplayer2.DefaultLoadControl;\nimport com.google.android.exoplayer2.upstream.DefaultAllocator;")
           l = l.replace("public class LoadController extends DefaultLoadControl {", """public class LoadController extends DefaultLoadControl {
 
     public LoadController() {
