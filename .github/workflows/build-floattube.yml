@@ -93,12 +93,12 @@ jobs:
           l = l.replace("import com.google.android.exoplayer2.DefaultLoadControl;", "import com.google.android.exoplayer2.C;\nimport com.google.android.exoplayer2.DefaultLoadControl;\nimport com.google.android.exoplayer2.upstream.DefaultAllocator;")
           l = l.replace("public class LoadController extends DefaultLoadControl {", """public class LoadController extends DefaultLoadControl {
 
-    public LoadController() {
-        // 15s minimum / 30s maximum instead of ExoPlayer's 50s defaults.
-        // Start after 1s buffered media to reduce startup wait on slower head-unit storage/network.
-        super(new DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE),
-                15_000, 30_000, 1_000, 2_500, C.LENGTH_UNSET, false, 0, false);
-    }""")
+              public LoadController() {
+                  // 15s minimum / 30s maximum instead of ExoPlayer's 50s defaults.
+                  // Start after 1s buffered media to reduce startup wait on slower head-unit storage/network.
+                  super(new DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE),
+                          15_000, 30_000, 1_000, 2_500, C.LENGTH_UNSET, false, 0, false);
+              }""")
           if "15_000, 30_000, 1_000, 2_500" not in l:
               raise SystemExit("Low-memory playback buffer patch failed")
           load.write_text(l)
