@@ -58,15 +58,8 @@ jobs:
           a = app.read_text()
           for line in ["import org.acra.ACRA.init\n", "import org.acra.ACRA.isACRASenderServiceProcess\n", "import org.acra.config.CoreConfigurationBuilder\n"]:
               a = a.replace(line, "")
-          attach = """    override fun attachBaseContext(base: Context?) {
-                  super.attachBaseContext(base)
-                  initACRA()
-              }
-          """
-          if attach not in a:
-              raise SystemExit("ACRA attachBaseContext block not found")
-          a = a.replace(attach, "", 1)
-          start = a.find("    /**\\n     * Called in [.attachBaseContext]")
+          a = a.replace("        initACRA()\\n", "")
+          start = a.find("    /**")
           end = a.find("    private fun initNotificationChannels()", start)
           if start < 0 or end < 0:
               raise SystemExit("ACRA initializer block not found")
