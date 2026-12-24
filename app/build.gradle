@@ -1,0 +1,24 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.floattube.minimal'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.floattube.minimal'
+        minSdk 23
+        targetSdk 29
+        versionCode 1
+        versionName '0.1-prototype'
+        ndk { abiFilters 'armeabi-v7a' }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            signingConfig signingConfigs.debug
+        }
+    }
+}
