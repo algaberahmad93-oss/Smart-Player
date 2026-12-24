@@ -80,6 +80,10 @@ jobs:
           binding.topControls.setVisibility(View.GONE);
           // Keep the compact playback row available inside the floating window.
           binding.bottomControls.setVisibility(View.VISIBLE);
+          // The layout declares the entire playback control layer GONE by default.
+          // Explicitly reveal its parent so the seek bar and transport buttons can render.
+          binding.playbackControlRoot.setVisibility(View.VISIBLE);
+          binding.playbackControlRoot.setAlpha(1.0f);
           // Reuse the popup's center buttons for seek-back / pause / seek-forward.
           binding.playPreviousButton.setImageResource(android.R.drawable.ic_media_rew);
           binding.playNextButton.setImageResource(android.R.drawable.ic_media_ff);
