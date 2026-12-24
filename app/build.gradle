@@ -1,6 +1,11 @@
 plugins { id 'com.android.application' }
 
 android {
+    lint {
+        // This is a sideloaded prototype for an Android 10 head unit, not a Play Store release.
+        disable 'ExpiredTargetSdkVersion'
+    }
+
     namespace 'com.floattube.minimal'
     compileSdk 35
 
