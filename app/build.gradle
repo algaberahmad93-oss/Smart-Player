@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 
 android {
     lint {
-        // This is a sideloaded prototype for an Android 10 head unit, not a Play Store release.
+        // This is a sideloaded prototype for an Android 9/10 head unit, not a Play Store release.
         disable 'ExpiredTargetSdkVersion'
     }
 
@@ -12,7 +12,7 @@ android {
     defaultConfig {
         applicationId 'com.floattube.minimal'
         minSdk 23
-        targetSdk 29
+        targetSdk 28
         versionCode 1
         versionName '0.1-prototype'
         ndk { abiFilters 'armeabi-v7a' }
