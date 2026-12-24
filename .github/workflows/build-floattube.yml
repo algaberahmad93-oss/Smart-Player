@@ -78,7 +78,16 @@ jobs:
           // FloatTube: keep the NewPipe popup video surface and gestures, but remove
           // decorative/player-control overlays so the floating video has no UI frame.
           binding.topControls.setVisibility(View.GONE);
-          binding.bottomControls.setVisibility(View.GONE);
+          // Keep the compact playback row available inside the floating window.
+          binding.bottomControls.setVisibility(View.VISIBLE);
+          // Reuse the popup's center buttons for seek-back / pause / seek-forward.
+          binding.playPreviousButton.setImageResource(android.R.drawable.ic_media_rew);
+          binding.playNextButton.setImageResource(android.R.drawable.ic_media_ff);
+          binding.playPreviousButton.setContentDescription("Rewind");
+          binding.playNextButton.setContentDescription("Forward");
+          binding.playPauseButton.setContentDescription("Play or pause");
+          binding.playPreviousButton.setOnClickListener(v -> player.fastRewind());
+          binding.playNextButton.setOnClickListener(v -> player.fastForward());
           binding.playerTopShadow.setVisibility(View.GONE);
           binding.playerBottomShadow.setVisibility(View.GONE);
           binding.playbackControlsShadow.setVisibility(View.GONE);"""
