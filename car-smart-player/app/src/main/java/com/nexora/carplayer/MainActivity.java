@@ -40,8 +40,6 @@ public class MainActivity extends Activity {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private LinearLayout root;
     private LinearLayout results;
-    private LinearLayout body;
-    private ScrollView resultsScroll;
     private EditText searchBox;
     private PlayerView playerView;
     private ExoPlayer player;
@@ -100,16 +98,16 @@ public class MainActivity extends Activity {
         status.setTextColor(Color.LTGRAY);
         root.addView(status, new LinearLayout.LayoutParams(-1, dp(34)));
 
-        body = new LinearLayout(this);
+        LinearLayout body = new LinearLayout(this);
         body.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
         LinearLayout.LayoutParams bodyParams = new LinearLayout.LayoutParams(-1, 0, 1);
 
-        resultsScroll = new ScrollView(this);
+        ScrollView scroll = new ScrollView(this);
         results = new LinearLayout(this);
         results.setOrientation(LinearLayout.VERTICAL);
-        resultsScroll.addView(results);
+        scroll.addView(results);
         if (wide) {
-            body.addView(resultsScroll, new LinearLayout.LayoutParams(0, -1, 0.42f));
+            body.addView(scroll, new LinearLayout.LayoutParams(0, -1, 0.42f));
         }
 
         playerView = new PlayerView(this);
@@ -122,7 +120,7 @@ public class MainActivity extends Activity {
             body.addView(playerView, new LinearLayout.LayoutParams(0, -1, 0.58f));
         } else {
             body.addView(playerView, new LinearLayout.LayoutParams(-1, dp(220)));
-            body.addView(resultsScroll, new LinearLayout.LayoutParams(-1, 0, 1));
+            body.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         }
         root.addView(body, bodyParams);
         setContentView(root);
@@ -187,10 +185,9 @@ public class MainActivity extends Activity {
                         break;
                     }
                 }
-                String streamUrl = selected == null ? extractor.getDashMpdUrl() : selected.getContent();
-                if (streamUrl == null || streamUrl.isEmpty()) {
-                    throw new IllegalStateException("No compatible video stream");
-                }
+                if (selected == null && !streams.isEmpty()) selected = streams.get(0);
+                if (selected == null) throw new IllegalStateException("No playable video stream");
+                String streamUrl = selected.getContent();
                 runOnUiThread(() -> startPlayer(streamUrl));
             } catch (Exception error) {
                 runOnUiThread(() -> status.setText("تعذر تشغيل الفيديو: " +
@@ -232,20 +229,11 @@ public class MainActivity extends Activity {
         if (inPip && root != null) {
             for (int i = 0; i < root.getChildCount(); i++) {
                 View child = root.getChildAt(i);
-                child.setVisibility(child == body ? View.VISIBLE : View.GONE);
+                if (child != playerView) child.setVisibility(View.GONE);
             }
-            if (resultsScroll != null) resultsScroll.setVisibility(View.GONE);
-            if (playerView != null) playerView.setLayoutParams(
-                    new LinearLayout.LayoutParams(-1, -1));
         } else if (root != null) {
             buildScreen();
         }
-    }
-
-    @Override
-    public void onConfigurationChanged(Configuration newConfig) {
-        super.onConfigurationChanged(newConfig);
-        buildScreen();
     }
 
     @Override
