@@ -66,16 +66,16 @@ jobs:
           """)
           PY
 
-      - name: Build release APK
+      - name: Build signed debug APK
         working-directory: newpipe
         run: |
           chmod +x ./gradlew
-          ./gradlew --no-daemon :app:assembleRelease
+          ./gradlew --no-daemon :app:assembleDebug
 
       - name: Upload FloatTube APK
         uses: actions/upload-artifact@v4
         with:
-          name: FloatTube-Android10-ARMv7
-          path: newpipe/app/build/outputs/apk/release/*.apk
+          name: FloatTube-Android10-ARMv7-Signed
+          path: newpipe/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
