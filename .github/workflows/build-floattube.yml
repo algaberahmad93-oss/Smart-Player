@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - floattube-new
+      - floattube-lite
 
 permissions:
   contents: write
@@ -40,6 +41,7 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
           gradle = Path("newpipe/app/build.gradle.kts")
           s = gradle.read_text()
           s = s.replace("applicationId = NEWPIPE_APPLICATION_ID_OLD", 'applicationId = "com.floattube.carplayer"', 1)
@@ -48,7 +50,22 @@ jobs:
           s = s.replace("        release {\n", '        release {\n            signingConfig = signingConfigs.getByName("debug")\n', 1)
           s = s.replace('        versionCode = System.getProperty("versionCodeOverride")?.toInt() ?: NEWPIPE_VERSION_CODE',
                         '        ndk { abiFilters += "armeabi-v7a" }\n        versionCode = System.getProperty("versionCodeOverride")?.toInt() ?: NEWPIPE_VERSION_CODE', 1)
+          # FloatTube Lite: remove ACRA crash-reporting library and its sender classes.
+          s = s.replace("    implementation(libs.acra.core)\\n", "")
           gradle.write_text(s)
+
+          app = Path("newpipe/app/src/main/java/org/schabi/newpipe/App.kt")
+          a = app.read_text()
+          for line in ["import org.acra.ACRA.init\\n", "import org.acra.ACRA.isACRASenderServiceProcess\\n", "import org.acra.config.CoreConfigurationBuilder\\n"]:
+              a = a.replace(line, "")
+          a = re.sub(r"\\n    override fun attachBaseContext\\(base: Context\\?\\) \\{\\n        super\\.attachBaseContext\\(base\\)\\n        initACRA\\(\\)\\n    \\}\\n", "\\n", a, count=1)
+          a = re.sub(r"\\n    /\\*\\*\\n     \\* Called in \\[\\.attachBaseContext\\].*?\\n    private fun initNotificationChannels\\(\\)", "\\n    private fun initNotificationChannels()", a, count=1, flags=re.S)
+          a = a.replace(".crossfade(true)", ".crossfade(false)")
+          if "org.acra" in a or "initACRA" in a:
+              raise SystemExit("ACRA removal was incomplete")
+          app.write_text(a)
+          for name in ["AcraReportSender.java", "AcraReportSenderFactory.java"]:
+              (Path("newpipe/app/src/main/java/org/schabi/newpipe/error") / name).unlink()
 
           popup = Path("newpipe/app/src/main/java/org/schabi/newpipe/player/ui/PopupPlayerUi.java")
           p = popup.read_text()
@@ -65,6 +82,22 @@ jobs:
               raise SystemExit("Popup UI patch anchor not found")
           p = p.replace(anchor, compact, 1)
           popup.write_text(p)
+
+          # Reduce ExoPlayer's retained media buffer for low-memory car head units.
+          load = Path("newpipe/app/src/main/java/org/schabi/newpipe/player/helper/LoadController.java")
+          l = load.read_text()
+          l = l.replace("import com.google.android.exoplayer2.DefaultLoadControl;", "import com.google.android.exoplayer2.C;\\nimport com.google.android.exoplayer2.DefaultLoadControl;\\nimport com.google.android.exoplayer2.upstream.DefaultAllocator;")
+          l = l.replace("public class LoadController extends DefaultLoadControl {", """public class LoadController extends DefaultLoadControl {
+
+    public LoadController() {
+        // 15s minimum / 30s maximum instead of ExoPlayer's 50s defaults.
+        // Start after 1s buffered media to reduce startup wait on slower head-unit storage/network.
+        super(new DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE),
+                15_000, 30_000, 1_000, 2_500, C.LENGTH_UNSET, false, 0, false);
+    }""")
+          if "15_000, 30_000, 1_000, 2_500" not in l:
+              raise SystemExit("Low-memory playback buffer patch failed")
+          load.write_text(l)
 
           manifest = Path("newpipe/app/src/main/AndroidManifest.xml")
           m = manifest.read_text().replace('@mipmap/ic_launcher', '@drawable/ic_floattube')
