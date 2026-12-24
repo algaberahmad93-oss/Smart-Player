@@ -36,7 +36,8 @@ jobs:
         shell: bash
         run: |
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)"
-          yes | "$SDKMANAGER" --licenses
+          LICENSE_INPUT="$(printf 'y\\n%.0s' {1..100})"
+          "$SDKMANAGER" --licenses <<< "$LICENSE_INPUT"
           "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Build ARMv7 release APK
