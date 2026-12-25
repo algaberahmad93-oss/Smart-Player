@@ -134,8 +134,8 @@ jobs:
           anchor = "        //Settings and About"
           if anchor not in a:
               raise SystemExit("MainActivity drawer section marker not found")
-          a = a.replace(anchor, anchor + "\\n" + account_menu.rstrip(), 1)
-          anchor2 = "            case ITEM_ID_SETTINGS:\\n"
+          a = a.replace(anchor, anchor + "\n" + account_menu.rstrip(), 1)
+          anchor2 = "            case ITEM_ID_SETTINGS:\n"
           if anchor2 not in a:
               raise SystemExit("MainActivity settings action case not found")
           account_case = """            case ITEM_ID_ACCOUNT:
