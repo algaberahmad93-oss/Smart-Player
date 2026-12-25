@@ -168,6 +168,64 @@ jobs:
         }
 """
           a = a.replace(click_anchor, click_code + click_anchor, 1)
+          # Add a YouTube-style bottom navigation to the main app screen.
+          oncreate_anchor = "        setContentView(mainBinding.getRoot());"
+          if oncreate_anchor not in a:
+              raise SystemExit("MainActivity content view anchor not found")
+          a = a.replace(oncreate_anchor, oncreate_anchor + "\n        installFloatTubeBottomNavigation();", 1)
+          nav_method = """
+              private void installFloatTubeBottomNavigation() {
+                  final android.view.ViewGroup content =
+                          (android.view.ViewGroup) mainBinding.getRoot().getChildAt(0);
+                  final android.widget.LinearLayout bar = new android.widget.LinearLayout(this);
+                  bar.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                  bar.setGravity(android.view.Gravity.CENTER);
+                  bar.setBackgroundColor(android.graphics.Color.argb(238, 18, 18, 18));
+                  final androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams params =
+                          new androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams(
+                                  android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                                  (int) (66 * getResources().getDisplayMetrics().density));
+                  params.gravity = android.view.Gravity.BOTTOM;
+                  content.addView(bar, params);
+                  addFloatTubeNavItem(bar, "⌂", "الرئيسية",
+                          () -> NavigationHelper.gotoMainFragment(getSupportFragmentManager()));
+                  addFloatTubeNavItem(bar, "▣", "الاشتراكات",
+                          () -> NavigationHelper.openSubscriptionFragment(getSupportFragmentManager()));
+                  addFloatTubeNavItem(bar, "♧", "الإشعارات",
+                          () -> NavigationHelper.openFeedFragment(getSupportFragmentManager()));
+                  addFloatTubeNavItem(bar, "B", "أنت",
+                          () -> startActivity(new Intent(this,
+                                  org.schabi.newpipe.account.AccountActivity.class)));
+              }
+
+              private void addFloatTubeNavItem(final android.widget.LinearLayout bar,
+                                               final String symbol, final String label,
+                                               final Runnable action) {
+                  final android.widget.LinearLayout item = new android.widget.LinearLayout(this);
+                  item.setOrientation(android.widget.LinearLayout.VERTICAL);
+                  item.setGravity(android.view.Gravity.CENTER);
+                  final android.widget.TextView icon = new android.widget.TextView(this);
+                  icon.setText(symbol);
+                  icon.setTextSize(25);
+                  icon.setTextColor(android.graphics.Color.WHITE);
+                  icon.setGravity(android.view.Gravity.CENTER);
+                  item.addView(icon);
+                  final android.widget.TextView title = new android.widget.TextView(this);
+                  title.setText(label);
+                  title.setTextSize(11);
+                  title.setTextColor(android.graphics.Color.WHITE);
+                  title.setGravity(android.view.Gravity.CENTER);
+                  item.addView(title);
+                  item.setOnClickListener(v -> action.run());
+                  bar.addView(item, new android.widget.LinearLayout.LayoutParams(
+                          0, android.view.ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+              }
+
+          """
+          helper_anchor = "    private void setupDrawer()"
+          if helper_anchor not in a:
+              raise SystemExit("MainActivity helper insertion point not found")
+          a = a.replace(helper_anchor, nav_method + helper_anchor, 1)
           main.write_text(a)
 
           account_dir = Path("newpipe/app/src/main/java/org/schabi/newpipe/account")
