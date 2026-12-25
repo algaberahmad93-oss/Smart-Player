@@ -130,7 +130,7 @@ jobs:
           account_menu = '''        drawerLayoutBinding.navigation.getMenu()
                   .add(R.id.menu_options_about_group, ITEM_ID_ACCOUNT, ORDER, "Google account")
                   .setIcon(android.R.drawable.ic_menu_myplaces);
-  '''
+          '''
           anchor = '''        drawerLayoutBinding.navigation.getMenu()
                   .add(R.id.menu_options_about_group, ITEM_ID_SETTINGS, ORDER, R.string.settings)
                   .setIcon(R.drawable.ic_settings);'''
