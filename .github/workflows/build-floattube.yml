@@ -131,22 +131,19 @@ jobs:
                   .add(R.id.menu_options_about_group, ITEM_ID_ACCOUNT, ORDER, "Google account")
                   .setIcon(android.R.drawable.ic_menu_myplaces);
           '''
-          anchor = '''        drawerLayoutBinding.navigation.getMenu()
-                  .add(R.id.menu_options_about_group, ITEM_ID_SETTINGS, ORDER, R.string.settings)
-                  .setIcon(R.drawable.ic_settings);'''
+          anchor = "        //Settings and About"
           if anchor not in a:
-              raise SystemExit("MainActivity settings menu anchor not found")
-          a = a.replace(anchor, account_menu + anchor, 1)
-          anchor2 = '''            case ITEM_ID_ABOUT:
-                  NavigationHelper.openAbout(this);
-                  break;'''
+              raise SystemExit("MainActivity drawer section marker not found")
+          a = a.replace(anchor, anchor + "\\n" + account_menu.rstrip(), 1)
+          anchor2 = "            case ITEM_ID_SETTINGS:\\n"
           if anchor2 not in a:
-              raise SystemExit("MainActivity about action anchor not found")
-          a = a.replace(anchor2, anchor2 + '''
-              case ITEM_ID_ACCOUNT:
+              raise SystemExit("MainActivity settings action case not found")
+          account_case = """            case ITEM_ID_ACCOUNT:
                   startActivity(new Intent(this,
                           org.schabi.newpipe.account.AccountActivity.class));
-                  break;''', 1)
+                  break;
+          """
+          a = a.replace(anchor2, account_case + anchor2, 1)
           main.write_text(a)
 
           account_dir = Path("newpipe/app/src/main/java/org/schabi/newpipe/account")
