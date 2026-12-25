@@ -116,6 +116,288 @@ jobs:
               raise SystemExit("Low-memory playback buffer patch failed")
           load.write_text(l)
 
+
+          # FloatTube Google account: use Google's native AuthorizationClient API,
+          # not an embedded WebView or copied Google session cookies.
+          gradle = Path("newpipe/app/build.gradle.kts")
+          s = gradle.read_text()
+          s = s.replace('dependencies {\n', 'dependencies {\n    implementation("com.google.android.gms:play-services-auth:21.3.0")\n', 1)
+          gradle.write_text(s)
+
+          main = Path("newpipe/app/src/main/java/org/schabi/newpipe/MainActivity.java")
+          a = main.read_text()
+          a = a.replace("    private static final int ITEM_ID_ABOUT = 2;", "    private static final int ITEM_ID_ABOUT = 2;\n    private static final int ITEM_ID_ACCOUNT = 3;", 1)
+          account_menu = '''        drawerLayoutBinding.navigation.getMenu()
+                  .add(R.id.menu_options_about_group, ITEM_ID_ACCOUNT, ORDER, "Google account")
+                  .setIcon(android.R.drawable.ic_menu_myplaces);
+  '''
+          anchor = '''        drawerLayoutBinding.navigation.getMenu()
+                  .add(R.id.menu_options_about_group, ITEM_ID_SETTINGS, ORDER, R.string.settings)
+                  .setIcon(R.drawable.ic_settings);'''
+          if anchor not in a:
+              raise SystemExit("MainActivity settings menu anchor not found")
+          a = a.replace(anchor, account_menu + anchor, 1)
+          anchor2 = '''            case ITEM_ID_ABOUT:
+                  NavigationHelper.openAbout(this);
+                  break;'''
+          if anchor2 not in a:
+              raise SystemExit("MainActivity about action anchor not found")
+          a = a.replace(anchor2, anchor2 + '''
+              case ITEM_ID_ACCOUNT:
+                  startActivity(new Intent(this,
+                          org.schabi.newpipe.account.AccountActivity.class));
+                  break;''', 1)
+          main.write_text(a)
+
+          account_dir = Path("newpipe/app/src/main/java/org/schabi/newpipe/account")
+          account_dir.mkdir(parents=True, exist_ok=True)
+          account = account_dir / "AccountActivity.java"
+          account.write_text(r"""package org.schabi.newpipe.account;
+
+          import android.app.Activity;
+          import android.content.Intent;
+          import android.os.Bundle;
+          import android.security.keystore.KeyGenParameterSpec;
+          import android.security.keystore.KeyProperties;
+          import android.util.Base64;
+          import android.view.Gravity;
+          import android.view.ViewGroup;
+          import android.widget.Button;
+          import android.widget.LinearLayout;
+          import android.widget.TextView;
+
+          import androidx.annotation.Nullable;
+          import androidx.appcompat.app.AppCompatActivity;
+
+          import com.google.android.gms.auth.api.identity.AuthorizationRequest;
+          import com.google.android.gms.auth.api.identity.AuthorizationResult;
+          import com.google.android.gms.auth.api.identity.Identity;
+          import com.google.android.gms.common.api.Scope;
+
+          import java.nio.ByteBuffer;
+          import java.nio.charset.StandardCharsets;
+          import java.security.KeyStore;
+          import java.util.Collections;
+          import javax.crypto.Cipher;
+          import javax.crypto.KeyGenerator;
+          import javax.crypto.SecretKey;
+          import javax.crypto.spec.GCMParameterSpec;
+
+          public final class AccountActivity extends AppCompatActivity {
+              private static final int REQUEST_AUTHORIZATION = 7301;
+              private static final String PREFS = "floattube_google_account";
+              private static final String TOKEN_KEY = "encrypted_access_token";
+              private static final String KEY_ALIAS = "floattube_google_token_key";
+              private TextView status;
+              private Button action;
+
+              @Override
+              protected void onCreate(@Nullable final Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  buildScreen();
+                  refreshStatus();
+              }
+
+              private void buildScreen() {
+                  final LinearLayout root = new LinearLayout(this);
+                  root.setOrientation(LinearLayout.VERTICAL);
+                  root.setGravity(Gravity.CENTER_HORIZONTAL);
+                  root.setPadding(28, 36, 28, 24);
+
+                  final TextView title = new TextView(this);
+                  title.setText("FloatTube – Google account");
+                  title.setTextSize(22);
+                  root.addView(title, new LinearLayout.LayoutParams(
+                          ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+                  status = new TextView(this);
+                  status.setTextSize(16);
+                  status.setPadding(0, 28, 0, 28);
+                  root.addView(status, new LinearLayout.LayoutParams(
+                          ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+                  action = new Button(this);
+                  root.addView(action, new LinearLayout.LayoutParams(
+                          ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+                  final TextView note = new TextView(this);
+                  note.setText("Google opens in its official sign-in screen. FloatTube does not read or save your Google password.");
+                  note.setTextSize(14);
+                  note.setPadding(0, 24, 0, 0);
+                  root.addView(note, new LinearLayout.LayoutParams(
+                          ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                  setContentView(root);
+                  action.setOnClickListener(v -> {
+                      if (hasStoredToken()) {
+                          disconnect();
+                      } else {
+                          connect();
+                      }
+                  });
+              }
+
+              private void refreshStatus() {
+                  if (hasStoredToken()) {
+                      status.setText("Google account connected to FloatTube.");
+                      action.setText("Disconnect");
+                  } else {
+                      status.setText("Not connected. Sign in to authorize YouTube access.");
+                      action.setText("Connect Google account");
+                  }
+              }
+
+              private void connect() {
+                  final AuthorizationRequest request = AuthorizationRequest.builder()
+                          .setRequestedScopes(Collections.singletonList(
+                                  new Scope("https://www.googleapis.com/auth/youtube.readonly")))
+                          .build();
+
+                  Identity.getAuthorizationClient(this).authorize(request)
+                          .addOnSuccessListener(result -> handleAuthorization(result))
+                          .addOnFailureListener(error -> {
+                              status.setText("Google authorization unavailable: "
+                                      + safeMessage(error));
+                          });
+              }
+
+              private void handleAuthorization(final AuthorizationResult result) {
+                  if (result.hasResolution()) {
+                      try {
+                          startIntentSenderForResult(result.getPendingIntent().getIntentSender(),
+                                  REQUEST_AUTHORIZATION, null, 0, 0, 0);
+                      } catch (final Exception error) {
+                          status.setText("Could not open Google authorization: "
+                                  + safeMessage(error));
+                      }
+                  } else {
+                      saveResult(result);
+                  }
+              }
+
+              @Override
+              protected void onActivityResult(final int requestCode, final int resultCode,
+                                              @Nullable final Intent data) {
+                  super.onActivityResult(requestCode, resultCode, data);
+                  if (requestCode != REQUEST_AUTHORIZATION) {
+                      return;
+                  }
+                  if (resultCode != Activity.RESULT_OK || data == null) {
+                      status.setText("Google sign-in was cancelled or not completed.");
+                      return;
+                  }
+                  try {
+                      final AuthorizationResult result = Identity.getAuthorizationClient(this)
+                              .getAuthorizationResultFromIntent(data);
+                      saveResult(result);
+                  } catch (final Exception error) {
+                      status.setText("Google authorization failed: " + safeMessage(error));
+                  }
+              }
+
+              private void saveResult(final AuthorizationResult result) {
+                  final String token = result.getAccessToken();
+                  if (token == null || token.isEmpty()) {
+                      status.setText("Google did not return YouTube access. Try again.");
+                      return;
+                  }
+                  try {
+                      final String encrypted = encrypt(token);
+                      getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                              .putString(TOKEN_KEY, encrypted).apply();
+                      status.setText("Google account connected. YouTube read access granted.");
+                      refreshStatus();
+                  } catch (final Exception error) {
+                      status.setText("Could not securely save the authorization. "
+                              + safeMessage(error));
+                  }
+              }
+
+              private boolean hasStoredToken() {
+                  return getToken() != null;
+              }
+
+              private String getToken() {
+                  final String value = getSharedPreferences(PREFS, MODE_PRIVATE)
+                          .getString(TOKEN_KEY, null);
+                  if (value == null) {
+                      return null;
+                  }
+                  try {
+                      return decrypt(value);
+                  } catch (final Exception error) {
+                      getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove(TOKEN_KEY).apply();
+                      return null;
+                  }
+              }
+
+              private void disconnect() {
+                  getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove(TOKEN_KEY).apply();
+                  refreshStatus();
+                  status.setText("Disconnected from FloatTube. Google password and browser sessions were not accessed.");
+              }
+
+              private SecretKey getOrCreateKey() throws Exception {
+                  final KeyStore store = KeyStore.getInstance("AndroidKeyStore");
+                  store.load(null);
+                  if (!store.containsAlias(KEY_ALIAS)) {
+                      final KeyGenerator generator = KeyGenerator.getInstance(
+                              KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
+                      generator.init(new KeyGenParameterSpec.Builder(KEY_ALIAS,
+                              KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+                              .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                              .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                              .setRandomizedEncryptionRequired(true)
+                              .build());
+                      generator.generateKey();
+                  }
+                  return ((SecretKey) store.getKey(KEY_ALIAS, null));
+              }
+
+              private String encrypt(final String plain) throws Exception {
+                  final Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+                  cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey());
+                  final byte[] encrypted = cipher.doFinal(plain.getBytes(StandardCharsets.UTF_8));
+                  final byte[] iv = cipher.getIV();
+                  final ByteBuffer buffer = ByteBuffer.allocate(4 + iv.length + encrypted.length);
+                  buffer.putInt(iv.length).put(iv).put(encrypted);
+                  return Base64.encodeToString(buffer.array(), Base64.NO_WRAP);
+              }
+
+              private String decrypt(final String encoded) throws Exception {
+                  final ByteBuffer buffer = ByteBuffer.wrap(Base64.decode(encoded, Base64.NO_WRAP));
+                  final int ivLength = buffer.getInt();
+                  if (ivLength <= 0 || ivLength > 32 || ivLength > buffer.remaining()) {
+                      throw new IllegalArgumentException("Invalid encrypted token");
+                  }
+                  final byte[] iv = new byte[ivLength];
+                  buffer.get(iv);
+                  final byte[] encrypted = new byte[buffer.remaining()];
+                  buffer.get(encrypted);
+                  final Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+                  cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), new GCMParameterSpec(128, iv));
+                  return new String(cipher.doFinal(encrypted), StandardCharsets.UTF_8);
+              }
+
+              private String safeMessage(final Exception error) {
+                  final String message = error.getMessage();
+                  return message == null ? error.getClass().getSimpleName() : message;
+              }
+          }
+          """)
+          manifest = Path("newpipe/app/src/main/AndroidManifest.xml")
+          m = manifest.read_text()
+          activity = '''
+                  <activity
+                      android:name=".account.AccountActivity"
+                      android:exported="false"
+                      android:label="Google account" />
+          '''
+          anchor = '        <activity\n            android:name=".settings.SettingsActivity"'
+          if anchor not in m:
+              raise SystemExit("Manifest activity insertion point not found")
+          m = m.replace(anchor, activity + "\n" + anchor, 1)
+          manifest.write_text(m)
+
           manifest = Path("newpipe/app/src/main/AndroidManifest.xml")
           m = manifest.read_text().replace('@mipmap/ic_launcher', '@drawable/ic_floattube')
           manifest.write_text(m)
