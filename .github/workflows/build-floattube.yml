@@ -144,6 +144,30 @@ jobs:
                   break;
           """
           a = a.replace(anchor2, account_case + anchor2, 1)
+
+          # Add a persistent account shortcut to the main app toolbar (not the popup player).
+          toolbar_anchor = "        updateDrawerNavigation();\n\n        return true;"
+          if toolbar_anchor not in a:
+              raise SystemExit("MainActivity toolbar menu insertion point not found")
+          toolbar_item = """        final MenuItem accountToolbarItem = menu.add(Menu.NONE, ITEM_ID_ACCOUNT,
+                Menu.NONE, "Google account");
+        accountToolbarItem.setIcon(android.R.drawable.ic_menu_myplaces);
+        accountToolbarItem.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
+
+"""
+          a = a.replace(toolbar_anchor,
+                        "        updateDrawerNavigation();\n\n" + toolbar_item + "        return true;", 1)
+          click_anchor = """        if (item.getItemId() == android.R.id.home) {
+            onHomeButtonPressed();"""
+          if click_anchor not in a:
+              raise SystemExit("MainActivity toolbar click insertion point not found")
+          click_code = """        if (item.getItemId() == ITEM_ID_ACCOUNT) {
+            startActivity(new Intent(this,
+                    org.schabi.newpipe.account.AccountActivity.class));
+            return true;
+        }
+"""
+          a = a.replace(click_anchor, click_code + click_anchor, 1)
           main.write_text(a)
 
           account_dir = Path("newpipe/app/src/main/java/org/schabi/newpipe/account")
