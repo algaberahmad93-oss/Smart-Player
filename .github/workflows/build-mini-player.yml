@@ -1,0 +1,88 @@
+name: Build Mini Player (Android 9 ARMv7)
+
+on:
+  push:
+    branches:
+      - mini-player-development
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout project workflow
+        uses: actions/checkout@v4
+
+      - name: Checkout NewPipe open-source base
+        uses: actions/checkout@v4
+        with:
+          repository: TeamNewPipe/NewPipe
+          ref: v0.29.3
+          path: newpipe
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android build tools
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+
+      - name: Configure app identity and Android 9 ARMv7 target
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("newpipe/app/build.gradle.kts")
+          text = path.read_text()
+
+          old = "applicationId = NEWPIPE_APPLICATION_ID_OLD"
+          if text.count(old) != 1:
+              raise SystemExit("Expected exactly one NewPipe applicationId setting")
+          text = text.replace(old, 'applicationId = "com.smartplayer.miniplayer"', 1)
+
+          old = 'resValue("string", "app_name", "NewPipe")'
+          if text.count(old) != 1:
+              raise SystemExit("Expected exactly one NewPipe app-name setting")
+          text = text.replace(old, 'resValue("string", "app_name", "Smart Player")', 1)
+
+          old = "version = release(NEWPIPE_VERSION_SDK_TARGET)"
+          if text.count(old) != 1:
+              raise SystemExit("Could not locate target SDK setting")
+          text = text.replace(old, "version = release(28)", 1)
+
+          marker = "        versionCode = System.getProperty"
+          if text.count(marker) != 1:
+              raise SystemExit("Could not locate versionCode setting")
+          text = text.replace(marker, '        ndk { abiFilters += "armeabi-v7a" }\n' + marker, 1)
+
+          marker = "        release {\n"
+          if text.count(marker) != 1:
+              raise SystemExit("Could not locate release build type")
+          text = text.replace(marker, marker + '            signingConfig = signingConfigs.getByName("debug")\n', 1)
+
+          path.write_text(text)
+          print("Configured package, label, targetSdk 28, ARMv7 and installable debug signing.")
+          PY
+
+      - name: Build APK
+        working-directory: newpipe
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --stacktrace :app:assembleRelease
+
+      - name: Publish APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Smart-Player-Android9-ARMv7
+          path: newpipe/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
