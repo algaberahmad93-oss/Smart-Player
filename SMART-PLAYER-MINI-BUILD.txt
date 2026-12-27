@@ -1,0 +1,1 @@
+Smart Player Mini universal popup-player build configuration is maintained in .github/workflows/build-smart-player-mini.yml.
