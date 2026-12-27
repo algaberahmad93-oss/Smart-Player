@@ -2,6 +2,9 @@ name: Build Smart Player Universal APK
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - universal-android-abi
 
 permissions:
   contents: read
@@ -49,7 +52,7 @@ jobs:
               ("version = release(NEWPIPE_VERSION_SDK_TARGET)",
                "version = release(28)"),
               ('        versionCode = System.getProperty',
-               '        ndk { abiFilters += setOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64") }\\n        versionCode = System.getProperty')
+               '        ndk { abiFilters += setOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64") }\n        versionCode = System.getProperty')
           ]
 
           for old, new in replacements:
@@ -57,10 +60,10 @@ jobs:
                   raise SystemExit(f"Expected exactly one occurrence of: {old}")
               text = text.replace(old, new, 1)
 
-          marker = "        release {\\n"
+          marker = "        release {\n"
           if text.count(marker) != 1:
               raise SystemExit("Could not locate release build type")
-          text = text.replace(marker, marker + '            signingConfig = signingConfigs.getByName("debug")\\n', 1)
+          text = text.replace(marker, marker + '            signingConfig = signingConfigs.getByName("debug")\n', 1)
 
           path.write_text(text)
           print("Configured one APK for armeabi-v7a, arm64-v8a, x86 and x86_64.")
